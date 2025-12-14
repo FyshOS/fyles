@@ -14,6 +14,7 @@ import (
 	"fyne.io/fyne/v2/canvas"
 	"fyne.io/fyne/v2/container"
 	"fyne.io/fyne/v2/dialog"
+	"fyne.io/fyne/v2/lang"
 	"fyne.io/fyne/v2/storage"
 	"fyne.io/fyne/v2/storage/repository"
 	"fyne.io/fyne/v2/theme"
@@ -410,6 +411,12 @@ func (ui *fylesUI) makeToolbar() *fyne.Container {
 	ui.back.Disable()
 	ui.forward = widget.NewToolbarAction(theme.NavigateNextIcon(), ui.goForward)
 	ui.forward.Disable()
+	var settingsButton *widget.Button
+	settingsButton = widget.NewButtonWithIcon("", theme.SettingsIcon(), func() {
+		ui.settingsMenu(fyne.CurrentApp().Driver().AbsolutePositionForObject(settingsButton), settingsButton.Size())
+	})
+	settingsButton.Importance = widget.LowImportance
+	buttons := container.NewHBox(newFolderButton, settingsButton)
 
 	return container.NewBorder(nil, nil, widget.NewToolbar(
 		ui.back,
@@ -419,9 +426,10 @@ func (ui *fylesUI) makeToolbar() *fyne.Container {
 			if err != nil {
 				return
 			}
-			ui.setDirectory(storage.NewFileURI(home))
-		}),
-	), newFolderButton,
+			h := storage.NewFileURI(home)
+			ui.setDirectory(h)
+			ui.fileTree.Select(h.String())
+		})), buttons,
 		container.NewHScroll(l))
 }
 
@@ -470,4 +478,28 @@ func (f *favRepo) Parent(u fyne.URI) (fyne.URI, error) {
 func (f *favRepo) Child(u fyne.URI, child string) (fyne.URI, error) {
 	path := u.Path()
 	return storage.ParseURI("tree://" + filepath.Join(path, child))
+}
+
+func (ui *fylesUI) settingsMenu(position fyne.Position, buttonSize fyne.Size) {
+	hiddenFiles := widget.NewCheck(lang.L("Show Hidden Files"), func(show bool) {
+		ui.showHidden = show
+		fyne.CurrentApp().Preferences().SetBool(keyShowHidden, show)
+
+		if show {
+			ui.filter = nil
+		} else {
+			ui.filter = filterHidden()
+		}
+
+		ui.items.Filter = ui.filter
+		ui.items.SetDir(ui.pwd)
+		ui.fileTree.Filter.(*dirFilter).FileFilter = ui.filter
+		ui.fileTree.Refresh()
+	})
+	hiddenFiles.SetChecked(ui.showHidden)
+	content := container.NewVBox(hiddenFiles)
+
+	p := position.Add(buttonSize)
+	pos := fyne.NewPos(p.X-content.MinSize().Width-theme.Padding()*2, p.Y+theme.Padding()*2)
+	widget.ShowPopUpAtPosition(content, ui.win.Canvas(), pos)
 }

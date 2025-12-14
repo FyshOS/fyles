@@ -17,7 +17,11 @@ import (
 	"fyne.io/fyne/v2/theme"
 )
 
-const winTitle = "Fyles"
+const (
+	winTitle = "Fyles"
+
+	keyShowHidden = "ui.feature.showhidden"
+)
 
 func main() {
 	a := app.NewWithID("com.fyshos.fyles")
@@ -69,7 +73,13 @@ func main() {
 }
 
 func makePanel(dir fyne.URI, w fyne.Window) fyne.CanvasObject {
-	ui := &fylesUI{win: w, filter: filterHidden()}
+	showHidden := fyne.CurrentApp().Preferences().Bool(keyShowHidden)
+	var filter storage.FileFilter
+	if !showHidden {
+		filter = filterHidden()
+	}
+
+	ui := &fylesUI{win: w, filter: filter, showHidden: showHidden}
 	tools := ui.makeToolbar()
 	ui.items = fyles.NewFylesPanel(ui.itemTapped, w)
 	ui.items.Filter = ui.filter

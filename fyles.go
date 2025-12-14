@@ -32,6 +32,7 @@ type fylesUI struct {
 	// so file URIs must be mapped before they can address a node - see treeID
 	homeDir  string
 	homeRoot string
+	showHidden bool
 }
 
 type filter struct{}
