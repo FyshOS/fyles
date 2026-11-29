@@ -19,6 +19,12 @@ type fylesUI struct {
 	items      *fyles.Panel
 	filePath   *widget.Label
 	newFolder  *widget.Button
+	back       *widget.ToolbarAction
+	forward    *widget.ToolbarAction
+
+	// tree nodes visited in order, with historyPos marking the current one
+	history    []widget.TreeNodeID
+	historyPos int
 
 	filter storage.FileFilter
 

@@ -72,6 +72,24 @@ func (ui *fylesUI) setDirectory(u fyne.URI) {
 	node := ui.treeID(u)
 	u = archive.Resolve(ui.fileURI(u))
 
+	if len(ui.history) == 0 {
+		ui.history = []widget.TreeNodeID{node}
+	} else if ui.history[ui.historyPos] != node {
+		// moving somewhere new drops anything we could have gone forward to
+		ui.history = append(ui.history[:ui.historyPos+1], node)
+		ui.historyPos++
+	}
+	if ui.historyPos > 0 {
+		ui.back.Enable()
+	} else {
+		ui.back.Disable()
+	}
+	if ui.historyPos < len(ui.history)-1 {
+		ui.forward.Enable()
+	} else {
+		ui.forward.Disable()
+	}
+
 	ui.pwd = u
 	if nodeURI, err := storage.ParseURI(node); err == nil {
 		openParent(ui.fileTree, nodeURI)
@@ -86,6 +104,33 @@ func (ui *fylesUI) setDirectory(u fyne.URI) {
 	} else {
 		ui.newFolder.Enable()
 	}
+}
+
+// goBack returns to the directory shown before the current one, if any.
+func (ui *fylesUI) goBack() {
+	ui.goHistory(ui.historyPos - 1)
+}
+
+// goForward returns to the directory that goBack last left, if any.
+func (ui *fylesUI) goForward() {
+	ui.goHistory(ui.historyPos + 1)
+}
+
+// goHistory shows the directory at pos in the history, leaving the list of
+// visited directories as it is.
+func (ui *fylesUI) goHistory(pos int) {
+	if pos < 0 || pos >= len(ui.history) {
+		return
+	}
+
+	node := ui.history[pos]
+	u, err := storage.ParseURI(node)
+	if err != nil {
+		fyne.LogError("Invalid history item "+node, err)
+		return
+	}
+	ui.historyPos = pos
+	ui.setDirectory(u)
 }
 
 func (ui *fylesUI) itemTapped(u fyne.URI) {
@@ -328,7 +373,14 @@ func (ui *fylesUI) makeToolbar() *fyne.Container {
 	newFolderButton.Importance = widget.LowImportance
 	ui.newFolder = newFolderButton
 
+	ui.back = widget.NewToolbarAction(theme.NavigateBackIcon(), ui.goBack)
+	ui.back.Disable()
+	ui.forward = widget.NewToolbarAction(theme.NavigateNextIcon(), ui.goForward)
+	ui.forward.Disable()
+
 	return container.NewBorder(nil, nil, widget.NewToolbar(
+		ui.back,
+		ui.forward,
 		widget.NewToolbarAction(theme.HomeIcon(), func() {
 			home, err := os.UserHomeDir()
 			if err != nil {

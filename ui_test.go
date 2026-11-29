@@ -147,3 +147,86 @@ func TestArchiveInPanelAndTree(t *testing.T) {
 		}
 	})
 }
+
+func TestBackHistory(t *testing.T) {
+	test.NewTempApp(t)
+	dir := t.TempDir()
+	sub := filepath.Join(dir, "one", "two")
+	os.MkdirAll(sub, 0o755)
+	root := storage.NewFileURI(dir)
+	one := storage.NewFileURI(filepath.Join(dir, "one"))
+	two := storage.NewFileURI(sub)
+
+	w := test.NewTempWindow(t, nil)
+	ui := &fylesUI{win: w, filter: filterHidden()}
+	do(func() {
+		ui.makeToolbar()
+		ui.items = fyles.NewFylesPanel(ui.itemTapped, w)
+		ui.items.Filter = ui.filter
+		ui.fileScroll = container.NewScroll(container.NewStack(newDirTapPanel(ui), ui.items))
+		ui.fileTree = ui.makeFilesPanel(root)
+		ui.setDirectory(root)
+	})
+	if !ui.back.Disabled() {
+		t.Error("back should be disabled at the start of history")
+	}
+	do(ui.goBack) // nothing to go back to
+	if ui.pwd.String() != root.String() {
+		t.Errorf("back at the start moved to %s", ui.pwd)
+	}
+
+	do(func() {
+		ui.setDirectory(one)
+		ui.setDirectory(one) // repeats are not recorded
+		// selecting a hidden node walks the whole tree, so show it first
+		ui.fileTree.OpenBranch(ui.treeID(one))
+		ui.fileTree.Select(ui.treeID(two))
+	})
+	if ui.back.Disabled() {
+		t.Error("back should be enabled after navigating")
+	}
+	if !ui.forward.Disabled() {
+		t.Error("forward should be disabled at the end of history")
+	}
+	if len(ui.history) != 3 {
+		t.Errorf("expected 3 history items, got %v", ui.history)
+	}
+
+	do(ui.goBack)
+	if ui.pwd.String() != one.String() {
+		t.Errorf("expected back to %s, got %s", one, ui.pwd)
+	}
+	if ui.forward.Disabled() {
+		t.Error("forward should be enabled after going back")
+	}
+	do(ui.goBack)
+	if ui.pwd.String() != root.String() {
+		t.Errorf("expected back to %s, got %s", root, ui.pwd)
+	}
+	if !ui.back.Disabled() {
+		t.Error("back should be disabled once back at the start")
+	}
+
+	do(ui.goForward)
+	if ui.pwd.String() != one.String() {
+		t.Errorf("expected forward to %s, got %s", one, ui.pwd)
+	}
+	do(ui.goForward)
+	if ui.pwd.String() != two.String() {
+		t.Errorf("expected forward to %s, got %s", two, ui.pwd)
+	}
+	do(ui.goForward) // nothing further
+	if ui.pwd.String() != two.String() || !ui.forward.Disabled() {
+		t.Errorf("forward at the end moved to %s", ui.pwd)
+	}
+
+	// going somewhere new from the middle forgets what was ahead
+	do(func() {
+		ui.goBack()
+		ui.goBack()
+		ui.setDirectory(two)
+	})
+	if len(ui.history) != 2 || !ui.forward.Disabled() || ui.back.Disabled() {
+		t.Errorf("expected forward history dropped, got %v", ui.history)
+	}
+}
