@@ -4,6 +4,7 @@ package main
 
 import (
 	"os"
+	"path/filepath"
 
 	"github.com/FyshOS/fyles/pkg/archive"
 	"github.com/FyshOS/fyles/pkg/fyles"
@@ -26,6 +27,9 @@ func main() {
 
 	panels := []fyne.CanvasObject{}
 	addPanel := func(path string) {
+		if abs, err := filepath.Abs(path); err == nil {
+			path = abs // also tidies it, such as dropping a trailing separator
+		}
 		current := storage.NewFileURI(path)
 		item := makePanel(current, w)
 		panels = append(panels,

@@ -230,3 +230,18 @@ func TestBackHistory(t *testing.T) {
 		t.Errorf("expected forward history dropped, got %v", ui.history)
 	}
 }
+
+func TestTreeIDTrailingSeparator(t *testing.T) {
+	ui := &fylesUI{homeDir: "/home/me", homeRoot: "tree:///Home"}
+	for path, want := range map[string]string{
+		"/home/me/Pictures/": "tree:///Home/Pictures",
+		"/home/me/Pictures":  "tree:///Home/Pictures",
+		"/home/me/":          "tree:///Home",
+		"/usr/share/":        "file:///usr/share",
+		"/":                  "file:///",
+	} {
+		if got := ui.treeID(storage.NewFileURI(path)); got != want {
+			t.Errorf("treeID(%s) = %s, want %s", path, got, want)
+		}
+	}
+}

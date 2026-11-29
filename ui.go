@@ -32,6 +32,9 @@ func (ui *fylesUI) treeID(u fyne.URI) widget.TreeNodeID {
 	}
 
 	path := u.Path()
+	if trimmed := strings.TrimRight(path, "/"); trimmed != "" {
+		path = trimmed
+	}
 	if ui.homeRoot != "" && (path == ui.homeDir || strings.HasPrefix(path, ui.homeDir+"/")) {
 		return ui.homeRoot + strings.TrimPrefix(path, ui.homeDir)
 	}
