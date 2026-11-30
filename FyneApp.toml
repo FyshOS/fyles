@@ -2,8 +2,8 @@
 Icon = "Icon.png"
 Name = "Fyles"
 ID = "com.fyshos.fyles"
-Version = "0.2.0"
-Build = 2
+Version = "0.2.1"
+Build = 3
 
 [LinuxAndBSD]
 Categories = ["Utility"]
