@@ -103,3 +103,36 @@ func TestPanelListsArchiveAsFolder(t *testing.T) {
 		t.Errorf("(Parent) of the archive = %v", parent)
 	}
 }
+
+func TestPanelScrollRangeFollowsColumns(t *testing.T) {
+	test.NewTempApp(t)
+	dir := t.TempDir()
+	var list []fyne.URI
+	for i := 0; i < 40; i++ {
+		list = append(list, storage.NewFileURI(filepath.Join(dir, "file"+string(rune('a'+i%26))+".txt")))
+	}
+
+	p := NewFylesPanel(func(fyne.URI) {}, nil)
+	p.SetListing(list) // measured before layout, when only one column fits
+	w := test.NewWindow(p)
+	defer w.Close()
+
+	bottom := func(width float32) float32 {
+		w.Resize(fyne.NewSize(width, 300))
+		p.Resize(fyne.NewSize(width, 300))
+		p.content.ScrollToBottom()
+		return p.content.GetScrollOffset()
+	}
+
+	narrow := bottom(fileIconCellWidth + 10)
+	wide := bottom(fileIconCellWidth*5 + 100)
+	if p.content.ColumnCount() < 4 {
+		t.Fatalf("expected several columns, got %d", p.content.ColumnCount())
+	}
+	if wide >= narrow/3 {
+		t.Errorf("scroll range did not shrink with more columns: narrow %v, wide %v", narrow, wide)
+	}
+	if again := bottom(fileIconCellWidth + 10); again != narrow {
+		t.Errorf("scroll range did not grow back: got %v, want %v", again, narrow)
+	}
+}

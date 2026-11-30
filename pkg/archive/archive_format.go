@@ -11,6 +11,7 @@ import (
 	"io/fs"
 	"os"
 	"strings"
+	"time"
 	"unicode/utf8"
 
 	"github.com/klauspost/compress/zstd"
@@ -24,6 +25,7 @@ type entryHeader struct {
 	regular bool
 	size    int64
 	mode    fs.FileMode
+	modTime time.Time
 }
 
 // archiveReader iterates over the entries of an archive in storage order.
@@ -118,6 +120,7 @@ func (z *zipReader) Next() (entryHeader, error) {
 		regular: info.Mode().IsRegular(),
 		size:    info.Size(),
 		mode:    info.Mode(),
+		modTime: f.Modified,
 	}, nil
 }
 
@@ -197,6 +200,7 @@ func (t *tarReader) Next() (entryHeader, error) {
 			regular: info.Mode().IsRegular(),
 			size:    h.Size,
 			mode:    info.Mode(),
+			modTime: h.ModTime,
 		}, nil
 	}
 }

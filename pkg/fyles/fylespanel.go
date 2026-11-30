@@ -24,6 +24,7 @@ type Panel struct {
 	bg       *canvas.Image
 	cb       func(fyne.URI)
 	selected widget.GridWrapItemID
+	cols     int // column count the content height was last measured with
 	win      fyne.Window
 	apps     appie.Provider
 }
@@ -64,6 +65,18 @@ func (p *Panel) ClearSelection() {
 
 func (p *Panel) CreateRenderer() fyne.WidgetRenderer {
 	return widget.NewSimpleRenderer(container.NewStack(p.bg, p.content))
+}
+
+// Resize lays out the panel, and re-measures the content when the number of columns changes.
+// GridWrap caches its content height until refreshed, so without this the scroll range
+// stays at whatever was calculated for the old width (a single column before first layout).
+func (p *Panel) Resize(s fyne.Size) {
+	p.BaseWidget.Resize(s)
+
+	if cols := p.content.ColumnCount(); cols != p.cols {
+		p.cols = cols
+		p.content.Refresh()
+	}
 }
 
 // SetDir asks the fyles panel to display the specified directory,

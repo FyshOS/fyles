@@ -5,7 +5,7 @@ go 1.22.0
 require (
 	fyne.io/fyne/v2 v2.8.2
 	fyne.io/x/fyne v0.0.0-20241224222935-5be10b3dd763
-	github.com/FyshOS/fancyfs v0.0.1
+	github.com/FyshOS/fancyfs v0.0.2
 	github.com/klauspost/compress v1.18.0
 	github.com/ulikunitz/xz v0.5.17
 )
@@ -45,7 +45,7 @@ require (
 	github.com/srwiley/rasterx v0.0.0-20220730225603-2ab79fcdd4ef // indirect
 	github.com/stretchr/testify v1.11.1 // indirect
 	github.com/yuin/goldmark v1.8.2 // indirect
-	golang.org/x/image v0.24.0 // indirect
+	golang.org/x/image v0.24.0
 	golang.org/x/net v0.35.0 // indirect
 	golang.org/x/sys v0.30.0 // indirect
 	golang.org/x/text v0.22.0 // indirect

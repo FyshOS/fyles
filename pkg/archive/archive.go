@@ -136,6 +136,35 @@ func Prepared(u fyne.URI) bool {
 	return cachedIndex(archive, info) != nil
 }
 
+// Info describes an item inside an archive.
+type Info struct {
+	Dir      bool
+	Size     int64       // uncompressed, 0 for a folder
+	Mode     fs.FileMode // as recorded in the archive
+	Modified time.Time   // zero when the archive does not record it
+	Items    int         // number of items directly inside a folder
+}
+
+// Stat describes the item inside an archive that u addresses. The archive
+// is read if it has not been already, see Prepare.
+func Stat(u fyne.URI) (Info, error) {
+	if !Within(u) {
+		return Info{}, errNotInArchive
+	}
+
+	idx, entry, err := (&archiveRepo{}).lookup(u)
+	if err != nil {
+		return Info{}, err
+	}
+	return Info{
+		Dir:      entry.dir,
+		Size:     entry.size,
+		Mode:     entry.mode,
+		Modified: entry.mod,
+		Items:    len(idx.children[entry.name]),
+	}, nil
+}
+
 // splitArchivePath finds the archive file that p is or lies inside, returning
 // its path and the slash separated path of the entry within it ("" for the
 // archive itself).
@@ -213,7 +242,8 @@ type archiveEntry struct {
 	dir  bool
 	size int64
 	mode fs.FileMode
-	text bool // content looked like text, used when the name has no known extension
+	mod  time.Time // zero when the archive does not record it
+	text bool      // content looked like text, used when the name has no known extension
 }
 
 // archiveIndex is the table of contents of one archive file.
@@ -293,13 +323,14 @@ func buildIndex(file string, info os.FileInfo) (*archiveIndex, error) {
 		}
 		if h.dir {
 			idx.addDir(name)
+			idx.entries[name].mod = h.modTime
 			continue
 		}
 		if !h.regular {
 			continue // links and devices are not browsable
 		}
 
-		e := &archiveEntry{name: name, size: h.size, mode: h.mode}
+		e := &archiveEntry{name: name, size: h.size, mode: h.mode, mod: h.modTime}
 		if mime.TypeByExtension(path.Ext(name)) == "" {
 			e.text = looksTextual(ar)
 		}

@@ -6,6 +6,8 @@ import (
 	"fyne.io/fyne/v2"
 	"fyne.io/fyne/v2/canvas"
 	"fyne.io/fyne/v2/widget"
+
+	"github.com/FyshOS/fyles/pkg/fyles"
 )
 
 type dirTapPanel struct {
@@ -28,6 +30,10 @@ func (d *dirTapPanel) buildMenu(u fyne.URI) *fyne.Menu {
 		u.Name(),
 		fyne.NewMenuItem("Copy folder path", func() {
 			d.parent.win.Clipboard().SetContent(u.Path())
+		}),
+		fyne.NewMenuItemSeparator(),
+		fyne.NewMenuItem("Get Info", func() {
+			fyles.ShowInfo(u, d.parent.win)
 		}),
 	)
 }
