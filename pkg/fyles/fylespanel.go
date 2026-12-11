@@ -27,6 +27,10 @@ type Panel struct {
 	cols     int // column count the content height was last measured with
 	win      fyne.Window
 	apps     appie.Provider
+
+	watch    *dirWatch      // reports changes in dir while the panel is on screen
+	renderer *panelRenderer // nil when the panel is not being shown
+	stale    bool           // dir went unwatched for a while, so list it again when shown
 }
 
 func NewFylesPanel(c func(fyne.URI), w fyne.Window) *Panel {
@@ -64,7 +68,35 @@ func (p *Panel) ClearSelection() {
 }
 
 func (p *Panel) CreateRenderer() fyne.WidgetRenderer {
-	return widget.NewSimpleRenderer(container.NewStack(p.bg, p.content))
+	r := &panelRenderer{
+		WidgetRenderer: widget.NewSimpleRenderer(container.NewStack(p.bg, p.content)),
+		panel:          p,
+	}
+	p.renderer = r
+	p.startWatch()
+	if p.stale {
+		p.stale = false
+		p.loadDir()
+	}
+	return r
+}
+
+// panelRenderer ties watching the directory to the panel being shown.
+type panelRenderer struct {
+	fyne.WidgetRenderer
+	panel *Panel
+}
+
+func (r *panelRenderer) Destroy() {
+	r.WidgetRenderer.Destroy()
+
+	p := r.panel
+	if p.renderer != r {
+		return
+	}
+	p.renderer = nil
+	p.stopWatch()
+	p.stale = p.dir != nil
 }
 
 // Resize lays out the panel, and re-measures the content when the number of columns changes.
@@ -81,9 +113,18 @@ func (p *Panel) Resize(s fyne.Size) {
 
 // SetDir asks the fyles panel to display the specified directory,
 // which may also be an archive file or a folder inside one.
+//
+// While the panel is on screen it follows the directory, updating when items
+// are added, removed, renamed or written to. Archives are not followed.
 func (p *Panel) SetDir(u fyne.URI) {
-	u = archive.Resolve(u)
-	p.dir = u
+	p.dir = archive.Resolve(u)
+	p.startWatch() // before reading, so nothing is missed in between
+	p.loadDir()
+}
+
+// loadDir reads the current directory and shows what it contains.
+func (p *Panel) loadDir() {
+	u := p.dir
 	p.content.Unselect(p.selected)
 
 	var items []*fileData
@@ -114,30 +155,79 @@ func (p *Panel) SetDir(u fyne.URI) {
 			fyne.LogError("Could not read dir metadata", err)
 		}
 
-		// reset
-		p.bg.File = ""
-		p.bg.Resource = nil
-		p.bg.Image = nil
-		p.bg.FillMode = canvas.ImageFillContain // cover mode needs an image to measure
-		p.bg.Refresh()
-
+		// reset, cover mode needs an image to measure
+		p.setBackground("", nil, canvas.ImageFillContain)
 		return
 	}
 
+	file := ""
 	if ff.BackgroundURI != nil {
-		p.bg.File = ff.BackgroundURI.Path()
-	} else {
-		p.bg.File = ""
+		file = ff.BackgroundURI.Path()
 	}
-	p.bg.Resource = ff.BackgroundResource
-	p.bg.FillMode = ff.BackgroundFill
+	p.setBackground(file, ff.BackgroundResource, ff.BackgroundFill)
+}
+
+// setBackground shows the image behind the items. Nothing is drawn again if
+// it is already showing, so following a busy directory does not keep decoding it.
+func (p *Panel) setBackground(file string, res fyne.Resource, fill canvas.ImageFill) {
+	same := (res == nil) == (p.bg.Resource == nil)
+	if same && res != nil {
+		same = res.Name() == p.bg.Resource.Name()
+	}
+	if same && file == p.bg.File && fill == p.bg.FillMode && p.bg.Image == nil {
+		return
+	}
+
+	p.bg.File = file
+	p.bg.Resource = res
+	p.bg.Image = nil
+	p.bg.FillMode = fill
 	p.bg.Refresh()
+}
+
+// startWatch follows the current directory, if it is one that can be followed
+// and the panel is being shown, in place of whatever was followed before.
+func (p *Panel) startWatch() {
+	path := ""
+	if p.renderer != nil && p.dir != nil && p.dir.Scheme() == "file" {
+		path = p.dir.Path()
+	}
+	if p.watch != nil && p.watch.path == path {
+		return
+	}
+	p.stopWatch()
+	if path == "" {
+		return
+	}
+
+	p.watch = startDirWatch(path, func(w *dirWatch) {
+		fyne.Do(func() {
+			p.dirChanged(w)
+		})
+	})
+}
+
+func (p *Panel) stopWatch() {
+	if p.watch != nil {
+		p.watch.stop()
+		p.watch = nil
+	}
+}
+
+// dirChanged updates the panel for a change reported by w, unless the panel
+// has moved on to another directory since.
+func (p *Panel) dirChanged(w *dirWatch) {
+	if p.watch != w {
+		return
+	}
+	p.loadDir()
 }
 
 // SetListing asks the fyles panel to display a list of URIs.
 // This supports manually creating a collection of items not in a standard directory.
 func (p *Panel) SetListing(u []fyne.URI) {
 	p.dir = nil
+	p.stopWatch()
 	p.content.Unselect(p.selected)
 
 	var items []*fileData

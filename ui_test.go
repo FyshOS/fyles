@@ -48,6 +48,15 @@ func tap(ui *fylesUI, u fyne.URI) {
 	do(func() { ui.enterOrOpen(archive.Resolve(u)) })
 }
 
+// stopWatching ends the panel following its directory once the test is over.
+// A real driver destroys the renderer as the window closes, but the test
+// driver does not - and would run a late update on the watcher's goroutine.
+func stopWatching(t *testing.T, ui *fylesUI) {
+	t.Cleanup(func() {
+		do(test.WidgetRenderer(ui.items).Destroy)
+	})
+}
+
 // do runs f on the UI thread, as the widgets expect.
 func do(f func()) {
 	fyne.DoAndWait(f)
@@ -68,6 +77,7 @@ func TestArchiveInPanelAndTree(t *testing.T) {
 		w.Resize(fyne.NewSize(640, 400))
 		tools := ui.makeToolbar()
 		ui.items = fyles.NewFylesPanel(ui.itemTapped, w)
+		stopWatching(t, ui)
 		ui.items.Filter = ui.filter
 		ui.fileScroll = container.NewScroll(container.NewStack(newDirTapPanel(ui), ui.items))
 		ui.fileTree = ui.makeFilesPanel(storage.NewFileURI(dir))
@@ -162,6 +172,7 @@ func TestBackHistory(t *testing.T) {
 	do(func() {
 		ui.makeToolbar()
 		ui.items = fyles.NewFylesPanel(ui.itemTapped, w)
+		stopWatching(t, ui)
 		ui.items.Filter = ui.filter
 		ui.fileScroll = container.NewScroll(container.NewStack(newDirTapPanel(ui), ui.items))
 		ui.fileTree = ui.makeFilesPanel(root)
