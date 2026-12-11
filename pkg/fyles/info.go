@@ -343,7 +343,7 @@ func previewKindFor(u fyne.URI, info itemInfo) previewKind {
 	}
 
 	switch strings.ToLower(u.Extension()) {
-	case ".png", ".jpg", ".jpeg", ".gif", ".webp", ".bmp", ".tif", ".tiff", ".svg":
+	case ".png", ".jpg", ".jpeg", ".gif", ".webp", ".bmp", ".tif", ".tiff", ".heic", ".heif", ".svg":
 		return previewImage
 	}
 

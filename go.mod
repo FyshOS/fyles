@@ -5,7 +5,7 @@ go 1.24
 require (
 	fyne.io/fyne/v2 v2.8.4-0.20261130205644-91580eaab2ca
 	fyne.io/x/fyne v0.0.0-20241224222935-5be10b3dd763
-	github.com/FyshOS/fancyfs v0.0.2
+	github.com/FyshOS/fancyfs v0.0.3-0.20261211215309-5f188a682ffa
 	github.com/klauspost/compress v1.18.0
 	github.com/ulikunitz/xz v0.5.17
 )

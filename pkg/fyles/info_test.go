@@ -269,3 +269,31 @@ func TestItemMenuHasGetInfo(t *testing.T) {
 		t.Errorf("last menu item = %q", last.Label)
 	}
 }
+
+func TestInfoImagePreview_HEIC(t *testing.T) {
+	test.NewTempApp(t)
+	path, err := filepath.Abs(filepath.Join("testdata", "photo.heic")) // 400x200
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	u := storage.NewFileURI(path)
+	info, err := statItem(u)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if kind := previewKindFor(u, info); kind != previewImage {
+		t.Fatalf("preview kind = %v", kind)
+	}
+	obj, rows := loadPreview(u, previewImage, info)
+	if got := rowValue(rows, "Dimensions"); got != "400 × 200 pixels" {
+		t.Errorf("Dimensions = %q", got)
+	}
+	img, ok := obj.(*canvas.Image)
+	if !ok {
+		t.Fatalf("preview is %T", obj)
+	}
+	if b := img.Image.Bounds(); b.Dx() != 400 || b.Dy() != 200 {
+		t.Errorf("preview size is %v", b)
+	}
+}
