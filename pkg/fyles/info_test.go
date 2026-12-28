@@ -297,3 +297,25 @@ func TestInfoImagePreview_HEIC(t *testing.T) {
 		t.Errorf("preview size is %v", b)
 	}
 }
+
+type iconURI struct {
+	fyne.URI
+}
+
+func (u *iconURI) Icon() fyne.Resource {
+	return nil
+}
+
+func TestItemCustom(t *testing.T) {
+	file := storage.NewFileURI("/tmp/notes.txt")
+
+	if (&fileData{location: file}).custom() {
+		t.Error("a plain file should keep its menu")
+	}
+	if !(&fileData{location: &iconURI{file}}).custom() {
+		t.Error("an item bringing its own icon is not a file")
+	}
+	if (&fileData{location: &iconURI{file}, parent: true}).custom() {
+		t.Error("the parent entry is a real folder whatever its icon")
+	}
+}

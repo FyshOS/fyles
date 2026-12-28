@@ -29,6 +29,13 @@ type fileData struct {
 	parent   bool // the "(Parent)" entry, which cannot be edited from here
 }
 
+// custom reports whether this item was listed with an icon of its own,
+// standing for something other than the file or folder at its location.
+func (d *fileData) custom() bool {
+	_, ok := d.location.(fyne.URIWithIcon)
+	return ok && !d.parent // the parent of an archive folder carries the archive icon
+}
+
 type fileItem struct {
 	widget.BaseWidget
 	parent *Panel
@@ -41,6 +48,10 @@ func (i *fileItem) Tapped(*fyne.PointEvent) {
 }
 
 func (i *fileItem) TappedSecondary(ev *fyne.PointEvent) {
+	if i.data.custom() {
+		return // not a file, so nothing in the menu applies
+	}
+
 	m := i.buildMenu(i.data.location)
 	widget.ShowPopUpMenuAtPosition(m, i.parent.win.Canvas(), ev.AbsolutePosition)
 }
