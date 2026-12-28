@@ -256,3 +256,61 @@ func TestTreeIDTrailingSeparator(t *testing.T) {
 		}
 	}
 }
+
+// TestHiddenDirectoryNotSelected covers opening somewhere the tree leaves out,
+// like the trash inside ~/.local. Selecting its node would send the tree
+// looking through every folder for it.
+func TestHiddenDirectoryNotSelected(t *testing.T) {
+	test.NewTempApp(t)
+	dir := t.TempDir()
+	hidden := filepath.Join(dir, ".local", "Trash")
+	os.MkdirAll(hidden, 0o755)
+	os.MkdirAll(filepath.Join(dir, "other", "deep"), 0o755)
+	root := storage.NewFileURI(dir)
+
+	w := test.NewTempWindow(t, nil)
+	ui := &fylesUI{win: w, filter: filterHidden()}
+	do(func() {
+		ui.makeToolbar()
+		ui.items = fyles.NewFylesPanel(ui.itemTapped, w)
+		stopWatching(t, ui)
+		ui.items.Filter = ui.filter
+		ui.fileScroll = container.NewScroll(container.NewStack(newDirTapPanel(ui), ui.items))
+		ui.fileTree = ui.makeFilesPanel(root)
+		ui.setDirectory(root)
+	})
+
+	if !inTree(ui.fileTree, mustParse(t, ui.treeID(root))) {
+		t.Fatal("the starting folder should be in the tree")
+	}
+	if inTree(ui.fileTree, mustParse(t, ui.treeID(storage.NewFileURI(hidden)))) {
+		t.Error("a folder inside a hidden one is not in the tree")
+	}
+
+	other := ui.treeID(storage.NewFileURI(filepath.Join(dir, "other")))
+	searched := false
+	children := ui.fileTree.ChildUIDs
+	ui.fileTree.ChildUIDs = func(id string) []string {
+		if id == other {
+			searched = true
+		}
+		return children(id)
+	}
+	do(func() { ui.setDirectory(storage.NewFileURI(hidden)) })
+
+	if ui.pwd.Path() != hidden {
+		t.Errorf("panel shows %s", ui.pwd.Path())
+	}
+	if searched {
+		t.Error("unrelated folders should not be listed looking for it")
+	}
+}
+
+func mustParse(t *testing.T, id string) fyne.URI {
+	t.Helper()
+	u, err := storage.ParseURI(id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return u
+}

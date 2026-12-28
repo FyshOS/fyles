@@ -6,6 +6,7 @@ import (
 	"os"
 	"os/user"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 
@@ -94,10 +95,12 @@ func (ui *fylesUI) setDirectory(u fyne.URI) {
 	}
 
 	ui.pwd = u
-	if nodeURI, err := storage.ParseURI(node); err == nil {
+	if nodeURI, err := storage.ParseURI(node); err == nil && inTree(ui.fileTree, nodeURI) {
 		openParent(ui.fileTree, nodeURI)
+		ui.fileTree.Select(node)
+	} else {
+		ui.fileTree.UnselectAll() // somewhere the tree does not list
 	}
-	ui.fileTree.Select(node)
 	ui.items.SetDir(u)
 	ui.fileScroll.ScrollToTop()
 	ui.filePath.SetText(u.Path())
@@ -335,14 +338,41 @@ func openParent(files *xWidget.FileTree, path fyne.URI) {
 
 	if !files.IsBranchOpen(parent.String()) {
 		openParent(files, parent)
-		id := parent.String()
-		if len(id) >= 1 && id[len(id)-1] == filepath.Separator {
-			if len(id) >= 2 && id[len(id)-2] != filepath.Separator {
-				id = id[:len(id)-1]
-			}
-		}
-		files.OpenBranch(id)
+		files.OpenBranch(parentID(parent))
 	}
+}
+
+// parentID is the tree node of a location returned by storage.Parent, which
+// can carry a trailing separator that node identifiers do not.
+func parentID(parent fyne.URI) widget.TreeNodeID {
+	id := parent.String()
+	if len(id) >= 1 && id[len(id)-1] == filepath.Separator {
+		if len(id) >= 2 && id[len(id)-2] != filepath.Separator {
+			id = id[:len(id)-1]
+		}
+	}
+	return id
+}
+
+// inTree reports whether the tree lists node, by looking for each step of the
+// way down to it. Selecting a node that is not listed has the tree search
+// every folder on disk for it, reading each archive it passes.
+func inTree(files *xWidget.FileTree, node fyne.URI) bool {
+	id := node.String()
+	if slices.Contains(files.ChildUIDs(files.Root), id) {
+		return true
+	}
+
+	parent, err := storage.Parent(node)
+	if err != nil {
+		return false
+	}
+	pid := parentID(parent)
+	above, err := storage.ParseURI(pid)
+	if err != nil || !inTree(files, above) {
+		return false
+	}
+	return slices.Contains(files.ChildUIDs(pid), id)
 }
 
 func (ui *fylesUI) makeToolbar() *fyne.Container {
