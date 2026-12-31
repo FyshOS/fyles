@@ -426,9 +426,7 @@ func (ui *fylesUI) makeToolbar() *fyne.Container {
 			if err != nil {
 				return
 			}
-			h := storage.NewFileURI(home)
-			ui.setDirectory(h)
-			ui.fileTree.Select(h.String())
+			ui.setDirectory(storage.NewFileURI(home))
 		})), buttons,
 		container.NewHScroll(l))
 }
