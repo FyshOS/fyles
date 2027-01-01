@@ -90,8 +90,12 @@ func mimeForURI(u fyne.URI) (string, error) {
 	}
 
 	cmd := exec.Command("xdg-mime", "query", "filetype", file)
-	mime, err := cmd.Output()
-	return strings.TrimSpace(string(mime)), err
+	out, err := cmd.Output()
+	mime := strings.TrimSpace(string(out))
+	if mime == "inode/mount-point" {
+		mime = "inode/directory" // a disk's top folder opens like any other
+	}
+	return mime, err
 }
 
 func (i *fileItem) buildMenu(u fyne.URI) *fyne.Menu {
