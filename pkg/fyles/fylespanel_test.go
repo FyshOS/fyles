@@ -5,6 +5,7 @@ import (
 	"bytes"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"fyne.io/fyne/v2"
@@ -134,5 +135,34 @@ func TestPanelScrollRangeFollowsColumns(t *testing.T) {
 	}
 	if again := bottom(fileIconCellWidth + 10); again != narrow {
 		t.Errorf("scroll range did not grow back: got %v, want %v", again, narrow)
+	}
+}
+
+func TestPanel_Actions(t *testing.T) {
+	test.NewTempApp(t)
+	home := &iconURI{storage.NewFileURI(t.TempDir())}
+	plain := &iconURI{storage.NewFileURI(t.TempDir())}
+
+	p := NewFylesPanel(func(fyne.URI) {}, test.NewTempWindow(t, nil))
+	p.Actions = func(u fyne.URI) []*fyne.MenuItem {
+		if u != home {
+			return nil
+		}
+		return []*fyne.MenuItem{fyne.NewMenuItem("Eject", nil)}
+	}
+	p.SetListing([]fyne.URI{home, plain})
+
+	item := &fileItem{parent: p, data: p.items[0]}
+	var labels []string
+	for _, m := range item.buildMenu(home).Items {
+		labels = append(labels, m.Label)
+	}
+	want := []string{"Open", "", "Eject"}
+	if strings.Join(labels, "|") != strings.Join(want, "|") {
+		t.Errorf("menu was %q, want %q", labels, want)
+	}
+
+	if other := (&fileItem{parent: p, data: p.items[1]}); len(other.actions()) != 0 {
+		t.Error("an item without actions should keep no menu")
 	}
 }

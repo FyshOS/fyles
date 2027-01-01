@@ -17,8 +17,13 @@ type Panel struct {
 
 	HideParent bool
 	Filter     storage.FileFilter
-	items      []*fileData
-	dir        fyne.URI // the directory shown by SetDir, nil for a custom listing
+	// Actions, if set, returns extra context menu items for a listed item.
+	// An item listed with its own icon has a context menu only if it has
+	// actions, which appear under the standard "Open" item.
+	Actions func(fyne.URI) []*fyne.MenuItem
+
+	items []*fileData
+	dir   fyne.URI // the directory shown by SetDir, nil for a custom listing
 
 	content  *widget.GridWrap
 	bg       *canvas.Image

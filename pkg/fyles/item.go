@@ -48,12 +48,20 @@ func (i *fileItem) Tapped(*fyne.PointEvent) {
 }
 
 func (i *fileItem) TappedSecondary(ev *fyne.PointEvent) {
-	if i.data.custom() {
+	if i.data.custom() && len(i.actions()) == 0 {
 		return // not a file, so nothing in the menu applies
 	}
 
 	m := i.buildMenu(i.data.location)
 	widget.ShowPopUpMenuAtPosition(m, i.parent.win.Canvas(), ev.AbsolutePosition)
+}
+
+// actions returns the extra menu items the panel's owner offers for this item.
+func (i *fileItem) actions() []*fyne.MenuItem {
+	if i.parent.Actions == nil {
+		return nil
+	}
+	return i.parent.Actions(i.data.location)
 }
 
 func (i *fileItem) CreateRenderer() fyne.WidgetRenderer {
@@ -88,6 +96,11 @@ func mimeForURI(u fyne.URI) (string, error) {
 
 func (i *fileItem) buildMenu(u fyne.URI) *fyne.Menu {
 	openItem := fyne.NewMenuItem("Open", i.tapMe)
+	if i.data.custom() { // not a file, so only opening it and its own actions apply
+		items := append([]*fyne.MenuItem{openItem, fyne.NewMenuItemSeparator()}, i.actions()...)
+		return fyne.NewMenu(u.Name(), items...)
+	}
+
 	openWithItem := fyne.NewMenuItem("Open With...", nil)
 
 	appItems := []*fyne.MenuItem{}
@@ -119,6 +132,10 @@ func (i *fileItem) buildMenu(u fyne.URI) *fyne.Menu {
 		fyne.NewMenuItem("Copy path", func() {
 			i.parent.win.Clipboard().SetContent(u.Path())
 		}),
+	}
+	if extra := i.actions(); len(extra) > 0 {
+		items = append(items, fyne.NewMenuItemSeparator())
+		items = append(items, extra...)
 	}
 	if !i.data.parent && !i.data.inArchive() {
 		items = append(items, fyne.NewMenuItemSeparator(),
